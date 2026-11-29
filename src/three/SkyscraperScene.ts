@@ -71,6 +71,12 @@ export class SkyscraperScene {
   private floorBays: FloorBay[] = [];
   private verticalStreaks: VerticalStreak[] = [];
   private streakMat!: THREE.MeshBasicMaterial;
+  private dustPoints: THREE.Points | null = null;
+  private dustMat: THREE.PointsMaterial | null = null;
+  private dustPosAttr: THREE.BufferAttribute | null = null;
+  private dustMeta = new Float32Array(0);
+  private dustCount = 220;
+  private dustElapsed = 0;
   private disposableGeometries: THREE.BufferGeometry[] = [];
   private disposableMaterials: THREE.Material[] = [];
   private disposableTextures: THREE.Texture[] = [];
@@ -90,6 +96,8 @@ export class SkyscraperScene {
 
   private readonly darkBg = new THREE.Color('#0b101b');
   private readonly lightBg = new THREE.Color('#eef1f6');
+  private readonly dustDarkTint = new THREE.Color('#f8fafc');
+  private readonly dustLightTint = new THREE.Color('#334155');
 
   constructor(container: HTMLElement, callbacks: SkyscraperSceneCallbacks) {
     this.container = container;
@@ -119,6 +127,7 @@ export class SkyscraperScene {
 
     this.buildPhotorealisticFloorBays();
     this.buildVerticalParallaxStreaks();
+    this.buildAtmosphericDust();
     this.updateBayScales();
 
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
@@ -222,6 +231,105 @@ export class SkyscraperScene {
         speedMul: 1 + (idx % 3) * 0.45,
       });
     });
+  }
+
+  private createDustSpriteTexture(): THREE.CanvasTexture {
+    const size = 32;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const half = size / 2;
+      const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+      grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.55)');
+      grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.14)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    this.disposableTextures.push(texture);
+    return texture;
+  }
+
+  private buildAtmosphericDust() {
+    const count = this.dustCount;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    // Per-particle metadata: [baseX, baseY, baseZ, phase, driftSpeedY, swayAmp]
+    this.dustMeta = new Float32Array(count * 6);
+
+    const palette = [
+      new THREE.Color('#f8fafc'), // pearl white
+      new THREE.Color('#bae6fd'), // crisp sky
+      new THREE.Color('#fde68a'), // soft champagne
+    ];
+
+    const initialCenterY = FLOOR_SPACING + 0.65;
+    for (let i = 0; i < count; i++) {
+      // Deterministic quasi-random distribution so every session feels balanced
+      const s1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453;
+      const s2 = Math.sin(i * 78.233 + 4.56) * 24634.6345;
+      const s3 = Math.sin(i * 39.425 + 7.89) * 19532.1234;
+      const r1 = s1 - Math.floor(s1);
+      const r2 = s2 - Math.floor(s2);
+      const r3 = s3 - Math.floor(s3);
+      const r4 = ((i * 0.6180339887) % 1);
+
+      const baseX = (r1 - 0.5) * 13.6;
+      const baseY = r2 * 15;
+      const baseZ = -1.0 + r3 * 5.4;
+      const phase = r4 * Math.PI * 2;
+      const driftSpeedY = 0.05 + r1 * 0.13;
+      const swayAmp = 0.08 + r2 * 0.14;
+
+      const mIdx = i * 6;
+      this.dustMeta[mIdx] = baseX;
+      this.dustMeta[mIdx + 1] = baseY;
+      this.dustMeta[mIdx + 2] = baseZ;
+      this.dustMeta[mIdx + 3] = phase;
+      this.dustMeta[mIdx + 4] = driftSpeedY;
+      this.dustMeta[mIdx + 5] = swayAmp;
+
+      const pIdx = i * 3;
+      positions[pIdx] = baseX;
+      positions[pIdx + 1] = initialCenterY + (baseY - 7.5);
+      positions[pIdx + 2] = baseZ;
+
+      const tint = i % 5 === 0 ? palette[2] : i % 3 === 0 ? palette[1] : palette[0];
+      const lum = 0.72 + r3 * 0.28;
+      colors[pIdx] = tint.r * lum;
+      colors[pIdx + 1] = tint.g * lum;
+      colors[pIdx + 2] = tint.b * lum;
+    }
+
+    const geom = this.trackGeom(new THREE.BufferGeometry());
+    this.dustPosAttr = new THREE.BufferAttribute(positions, 3);
+    geom.setAttribute('position', this.dustPosAttr);
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const spriteTex = this.createDustSpriteTexture();
+    this.dustMat = this.trackMat(
+      new THREE.PointsMaterial({
+        size: 0.085,
+        sizeAttenuation: true,
+        map: spriteTex,
+        transparent: true,
+        opacity: 0.24,
+        vertexColors: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending,
+      })
+    );
+
+    this.dustPoints = new THREE.Points(geom, this.dustMat);
+    this.dustPoints.renderOrder = 2;
+    this.dustPoints.frustumCulled = false;
+    this.scene.add(this.dustPoints);
   }
 
   private updateBayScales() {
@@ -392,6 +500,37 @@ export class SkyscraperScene {
         st.mesh.scale.y = 0.7 + velocityMag * 1.3;
       }
     });
+
+    // Subtle, slow-moving 3D atmospheric dust suspended across shaft depth planes
+    if (this.dustPosAttr && this.dustMat) {
+      this.dustElapsed += dt * motion;
+      const posArr = this.dustPosAttr.array as Float32Array;
+      const spanY = 15;
+      const halfSpanY = 7.5;
+
+      for (let i = 0; i < this.dustCount; i++) {
+        const mIdx = i * 6;
+        const baseX = this.dustMeta[mIdx];
+        const baseY = this.dustMeta[mIdx + 1];
+        const baseZ = this.dustMeta[mIdx + 2];
+        const phase = this.dustMeta[mIdx + 3];
+        const driftSpeedY = this.dustMeta[mIdx + 4];
+        const swayAmp = this.dustMeta[mIdx + 5];
+
+        const worldY = baseY + this.dustElapsed * driftSpeedY;
+        const relY = ((((worldY - currentY + halfSpanY) % spanY) + spanY) % spanY) - halfSpanY;
+
+        const pIdx = i * 3;
+        posArr[pIdx] = baseX + Math.sin(this.dustElapsed * 0.42 + phase) * swayAmp;
+        posArr[pIdx + 1] = currentY + relY;
+        posArr[pIdx + 2] = baseZ + Math.cos(this.dustElapsed * 0.32 + phase) * 0.08 * motion;
+      }
+      this.dustPosAttr.needsUpdate = true;
+
+      this.dustMat.color.lerpColors(this.dustDarkTint, this.dustLightTint, this.themeLightWeight);
+      const restingOpacity = THREE.MathUtils.lerp(0.24, 0.19, this.themeLightWeight);
+      this.dustMat.opacity = restingOpacity + velocityMag * 0.14 * motion;
+    }
 
     // Crisp native photo bays with subtle matte attenuation and clean PT/P2 overlap guard
     this.floorBays.forEach((bay) => {
