@@ -49,12 +49,12 @@
 }
 
 .story-scroll-container::-webkit-scrollbar-thumb {
-  background: rgba(184, 107, 20, 0.45);
+  background: rgba(56, 189, 248, 0.35);
   border-radius: 9999px;
 }
 
 .story-scroll-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(14, 92, 85, 0.72);
+  background: rgba(245, 196, 81, 0.72);
 }
 
 @media (prefers-reduced-motion: reduce) {

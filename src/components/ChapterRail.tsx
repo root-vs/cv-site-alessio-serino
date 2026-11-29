@@ -10,8 +10,8 @@ interface ChapterRailProps {
 export function ChapterRail({ activeChapter, isDark, onSelectFloor }: ChapterRailProps) {
   return (
     <nav
-      aria-label="Ascensore dei piani"
-      className="fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 lg:flex"
+      aria-label="Elevator floor panel"
+      className="fixed right-2.5 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end gap-2 sm:right-4 sm:gap-2.5"
     >
       {FLOORS.map((floor) => {
         const isActive = floor.id === activeChapter;
@@ -22,37 +22,51 @@ export function ChapterRail({ activeChapter, isDark, onSelectFloor }: ChapterRai
             key={floor.id}
             type="button"
             onClick={() => onSelectFloor(floor.id)}
-            aria-label={`Vai al piano ${floor.floorLabel}`}
+            aria-label={`Floor ${floor.buttonCode}: ${floor.floorLabel}`}
             aria-current={isActive ? 'step' : undefined}
-            className="group flex cursor-pointer items-center gap-3 py-0.5 text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0d5e57] dark:focus-visible:outline-[#47cbbd]"
+            className="group flex cursor-pointer items-center gap-2 py-0.5 text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0369a1] dark:focus-visible:outline-[#38bdf8] sm:gap-2.5"
           >
             <span
-              className={`whitespace-nowrap text-[11px] font-medium tracking-wide transition-colors duration-200 ${
+              className={`hidden whitespace-nowrap text-[11px] font-medium tracking-wide transition-all duration-200 sm:inline xl:text-xs ${
                 isActive
-                  ? 'font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]'
-                  : 'text-[#3b2915] opacity-90 group-hover:text-[#1e150c] group-hover:opacity-100 dark:text-[#e5d5bc] dark:opacity-85 dark:drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] dark:group-hover:text-[#fbf2e3]'
+                  ? 'font-semibold drop-shadow-[0_1px_6px_rgba(11,16,27,0.9)]'
+                  : 'text-[#334155] opacity-85 group-hover:text-[#0f172a] group-hover:opacity-100 dark:text-[#cbd5e1] dark:opacity-80 dark:drop-shadow-[0_1px_4px_rgba(11,16,27,0.95)] dark:group-hover:text-[#ffffff] dark:group-hover:opacity-100'
               }`}
               style={isActive ? { color: accent } : undefined}
             >
-              <span className="font-mono-num mr-1.5 opacity-80">{floor.floorNumber}</span>
               {floor.navLabel}
             </span>
+
+            {/* Physical illuminated elevator call button (00 -> 06) */}
             <motion.span
               animate={{
-                width: isActive ? 28 : 12,
+                scale: isActive ? 1.12 : 1,
+                borderColor: isActive
+                  ? accent
+                  : isDark
+                  ? 'rgba(203, 213, 225, 0.28)'
+                  : 'rgba(15, 23, 42, 0.24)',
                 backgroundColor: isActive
                   ? accent
                   : isDark
-                  ? 'rgba(242, 186, 92, 0.34)'
-                  : 'rgba(179, 98, 15, 0.34)',
-                boxShadow:
-                  isActive && isDark
-                    ? `0 0 10px ${accent}d9, 0 0 18px ${accent}55`
-                    : '0 0 0px rgba(0,0,0,0)',
+                  ? 'rgba(14, 21, 37, 0.82)'
+                  : 'rgba(255, 255, 255, 0.85)',
+                color: isActive
+                  ? isDark
+                    ? '#0b101b'
+                    : '#ffffff'
+                  : isDark
+                  ? '#cbd5e1'
+                  : '#334155',
+                boxShadow: isActive
+                  ? `0 0 14px ${accent}cc, 0 0 24px ${accent}55, inset 0 1px 2px rgba(255,255,255,0.45)`
+                  : 'inset 0 1px 2px rgba(0,0,0,0.22)',
               }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="block h-[2px]"
-            />
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="font-mono-num flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold tracking-tight sm:h-7 sm:w-7 sm:text-[11px]"
+            >
+              {floor.buttonCode}
+            </motion.span>
           </button>
         );
       })}
