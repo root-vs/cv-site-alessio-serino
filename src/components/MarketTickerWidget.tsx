@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import * as d3 from 'd3';
+import { useEffect, useMemo, useState } from 'react';
+import { area, curveMonotoneX, line, max, min, scaleLinear } from 'd3';
 import { ChevronDown, ChevronUp, TrendingDown, TrendingUp } from 'lucide-react';
 
 interface MarketIndex {
@@ -56,7 +56,6 @@ export function MarketTickerWidget({ isDark }: MarketTickerWidgetProps) {
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
   const [tickShift, setTickShift] = useState(0);
-  const svgRef = useRef<SVGSVGElement>(null);
 
   const current = MARKET_INDICES[activeIdx];
   const isPositive = current.changePct >= 0;
@@ -78,10 +77,7 @@ export function MarketTickerWidget({ isDark }: MarketTickerWidgetProps) {
     return () => window.clearInterval(id);
   }, [isCollapsed]);
 
-  useEffect(() => {
-    const svgEl = svgRef.current;
-    if (!svgEl || isCollapsed) return;
-
+  const sparkline = useMemo(() => {
     const w = 132;
     const h = 36;
     const pad = 3;
@@ -91,19 +87,28 @@ export function MarketTickerWidget({ isDark }: MarketTickerWidgetProps) {
       idx === basePts.length - 1 ? v * (1 + tickShift * 0.0004) : v
     );
 
-    const minVal = d3.min(livePts) ?? 0;
-    const maxVal = d3.max(livePts) ?? 1;
+    const minVal = min(livePts) ?? 0;
+    const maxVal = max(livePts) ?? 1;
     const span = Math.max(1e-6, maxVal - minVal);
 
-    const x = d3
-      .scaleLinear()
+    const x = scaleLinear()
       .domain([0, livePts.length - 1])
       .range([pad, w - pad]);
 
-    const y = d3
-      .scaleLinear()
+    const y = scaleLinear()
       .domain([minVal - span * 0.12, maxVal + span * 0.12])
       .range([h - pad, pad]);
+
+    const lineGen = line<number>()
+      .x((_d, i) => x(i))
+      .y((d) => y(d))
+      .curve(curveMonotoneX);
+
+    const areaGen = area<number>()
+      .x((_d, i) => x(i))
+      .y0(h)
+      .y1((d) => y(d))
+      .curve(curveMonotoneX);
 
     const lineColor = isPositive
       ? isDark
@@ -113,69 +118,16 @@ export function MarketTickerWidget({ isDark }: MarketTickerWidgetProps) {
       ? '#fb923c'
       : '#c2410c';
 
-    const svg = d3.select(svgEl);
-    svg.attr('viewBox', `0 0 ${w} ${h}`);
-
-    const gradId = 'mini-mkt-grad';
-    let defs = svg.select<SVGDefsElement>('defs');
-    if (defs.empty()) {
-      defs = svg.append('defs');
-      const grad = defs
-        .append('linearGradient')
-        .attr('id', gradId)
-        .attr('x1', '0%')
-        .attr('y1', '0%')
-        .attr('x2', '0%')
-        .attr('y2', '100%');
-      grad.append('stop').attr('class', 'top').attr('offset', '0%');
-      grad.append('stop').attr('class', 'bot').attr('offset', '100%');
-    }
-    svg.select(`#${gradId} .top`).attr('stop-color', lineColor).attr('stop-opacity', 0.34);
-    svg.select(`#${gradId} .bot`).attr('stop-color', lineColor).attr('stop-opacity', 0.01);
-
-    const lineGen = d3
-      .line<number>()
-      .x((_d, i) => x(i))
-      .y((d) => y(d))
-      .curve(d3.curveMonotoneX);
-
-    const areaGen = d3
-      .area<number>()
-      .x((_d, i) => x(i))
-      .y0(h)
-      .y1((d) => y(d))
-      .curve(d3.curveMonotoneX);
-
-    let areaPath = svg.select<SVGPathElement>('path.spark-area');
-    if (areaPath.empty()) areaPath = svg.append('path').attr('class', 'spark-area');
-    areaPath
-      .datum(livePts)
-      .transition()
-      .duration(360)
-      .attr('fill', `url(#${gradId})`)
-      .attr('d', areaGen);
-
-    let linePath = svg.select<SVGPathElement>('path.spark-line');
-    if (linePath.empty()) linePath = svg.append('path').attr('class', 'spark-line');
-    linePath
-      .datum(livePts)
-      .transition()
-      .duration(360)
-      .attr('fill', 'none')
-      .attr('stroke', lineColor)
-      .attr('stroke-width', 1.8)
-      .attr('d', lineGen);
-
-    let endDot = svg.select<SVGCircleElement>('circle.spark-dot');
-    if (endDot.empty()) endDot = svg.append('circle').attr('class', 'spark-dot');
-    endDot
-      .transition()
-      .duration(360)
-      .attr('cx', x(livePts.length - 1))
-      .attr('cy', y(livePts[livePts.length - 1]))
-      .attr('r', 2.4)
-      .attr('fill', lineColor);
-  }, [current, isDark, isPositive, isCollapsed, tickShift]);
+    return {
+      w,
+      h,
+      lineColor,
+      areaD: areaGen(livePts) ?? '',
+      lineD: lineGen(livePts) ?? '',
+      dotX: x(livePts.length - 1),
+      dotY: y(livePts[livePts.length - 1]),
+    };
+  }, [current, isDark, isPositive, tickShift]);
 
   return (
     <aside
@@ -233,11 +185,31 @@ export function MarketTickerWidget({ isDark }: MarketTickerWidgetProps) {
             </div>
 
             <svg
-              ref={svgRef}
+              viewBox={`0 0 ${sparkline.w} ${sparkline.h}`}
               className="h-[34px] w-[108px] shrink-0 overflow-visible sm:w-[122px]"
               role="img"
               aria-label={`Performance chart for ${current.symbol}`}
-            />
+            >
+              <defs>
+                <linearGradient id="mini-mkt-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor={sparkline.lineColor} stopOpacity={0.34} />
+                  <stop offset="100%" stopColor={sparkline.lineColor} stopOpacity={0.01} />
+                </linearGradient>
+              </defs>
+              <path d={sparkline.areaD} fill="url(#mini-mkt-grad)" />
+              <path
+                d={sparkline.lineD}
+                fill="none"
+                stroke={sparkline.lineColor}
+                strokeWidth={1.8}
+              />
+              <circle
+                cx={sparkline.dotX}
+                cy={sparkline.dotY}
+                r={2.4}
+                fill={sparkline.lineColor}
+              />
+            </svg>
           </div>
 
           {/* Mini index selector strip */}

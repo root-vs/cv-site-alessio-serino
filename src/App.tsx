@@ -152,14 +152,18 @@ export default function App() {
   useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
-    const engine = new SkyscraperScene(mount, {
-      onContextLost: (lost) => setContextLost(lost),
-    });
-    sceneRef.current = engine;
-    return () => {
-      engine.dispose();
-      sceneRef.current = null;
-    };
+    try {
+      const engine = new SkyscraperScene(mount, {
+        onContextLost: (lost) => setContextLost(lost),
+      });
+      sceneRef.current = engine;
+      return () => {
+        engine.dispose();
+        sceneRef.current = null;
+      };
+    } catch {
+      setContextLost(true);
+    }
   }, []);
 
   const activeFloorDef = FLOORS.find((f) => f.id === activeChapter) || FLOORS[0];

@@ -46,19 +46,12 @@ interface VerticalStreak {
   speedMul: number;
 }
 
-function detectSoftwareGl(): boolean {
+function isRendererSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
   try {
-    const probe = document.createElement('canvas');
-    const gl = probe.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const rendererStr = String(
-      gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''
-    );
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const rendererStr = String(gl.getParameter(gl.RENDERER) || '');
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -89,7 +82,7 @@ export class SkyscraperScene {
     isDark: true,
   };
 
-  private clock = new THREE.Clock();
+  private lastFrameTimeMs = performance.now();
   private smoothedProgress = 0;
   private pointerTarget = new THREE.Vector2(0, 0);
   private pointerCurrent = new THREE.Vector2(0, 0);
@@ -101,7 +94,6 @@ export class SkyscraperScene {
   constructor(container: HTMLElement, callbacks: SkyscraperSceneCallbacks) {
     this.container = container;
     this.callbacks = callbacks;
-    this.isSoftwareGl = detectSoftwareGl();
     this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const width = container.clientWidth || window.innerWidth;
@@ -114,10 +106,11 @@ export class SkyscraperScene {
     this.camera.position.set(0, FLOOR_SPACING + 0.65, 7.5);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
     });
+    this.isSoftwareGl = isRendererSoftware(this.renderer.getContext());
     const dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
@@ -314,7 +307,9 @@ export class SkyscraperScene {
   private tick = () => {
     if (this.disposed) return;
 
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const now = performance.now();
+    const dt = Math.min(Math.max(0.001, (now - this.lastFrameTimeMs) / 1000), 0.05);
+    this.lastFrameTimeMs = now;
     const motion = this.prefersReducedMotion ? 0 : 1;
 
     const targetThemeW = this.state.isDark ? 0 : 1;
