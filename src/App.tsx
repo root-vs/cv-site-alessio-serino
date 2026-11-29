@@ -63,7 +63,7 @@ export default function App() {
     const idx = FLOORS.findIndex((f) => f.id === floorId);
     if (idx !== -1) {
       targetFloorIdxRef.current = idx;
-      navLockUntilRef.current = performance.now() + 1050;
+      navLockUntilRef.current = performance.now() + 1450;
     }
     setActiveChapter(floorId);
     const targetEl = sectionRefs.current[floorId];

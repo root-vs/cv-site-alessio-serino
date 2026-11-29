@@ -325,7 +325,7 @@ export class SkyscraperScene {
     this.smoothedProgress = THREE.MathUtils.damp(
       this.smoothedProgress,
       this.state.scrollProgress,
-      3.8,
+      2.55,
       dt
     );
     const scrollVelocity = dt > 0.0001 ? (this.smoothedProgress - prevProgress) / dt : 0;

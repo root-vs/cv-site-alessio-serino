@@ -31,19 +31,19 @@ export function ElevatorDoorsOverlay({ activeChapter, isDark }: ElevatorDoorsOve
     if (travelTimerRef.current !== null) window.clearTimeout(travelTimerRef.current);
     if (openTimerRef.current !== null) window.clearTimeout(openTimerRef.current);
 
-    // Phase 1: Doors smoothly slide shut (280ms)
+    // Phase 1: Doors smoothly slide shut (380ms)
     setPhase('closing');
     closeTimerRef.current = window.setTimeout(() => {
-      // Phase 2: Elevator cab travels vertically with doors shut (280ms)
+      // Phase 2: Elevator cab travels vertically with doors shut (380ms)
       setPhase('traveling');
       travelTimerRef.current = window.setTimeout(() => {
-        // Phase 3: Doors smoothly glide open on arrival (480ms)
+        // Phase 3: Doors smoothly glide open on arrival (640ms)
         setPhase('opening');
         openTimerRef.current = window.setTimeout(() => {
           setPhase('open');
-        }, 480);
-      }, 280);
-    }, 280);
+        }, 640);
+      }, 380);
+    }, 380);
 
     return () => {
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
@@ -77,7 +77,7 @@ export function ElevatorDoorsOverlay({ activeChapter, isDark }: ElevatorDoorsOve
           x: isShut ? '0%' : '-102%',
         }}
         transition={{
-          duration: isShut ? 0.28 : 0.48,
+          duration: isShut ? 0.38 : 0.64,
           ease: [0.22, 1, 0.36, 1],
         }}
         className={`relative h-full w-1/2 border-r ${panelClass} ${stileClass}`}
@@ -96,7 +96,7 @@ export function ElevatorDoorsOverlay({ activeChapter, isDark }: ElevatorDoorsOve
           x: isShut ? '0%' : '102%',
         }}
         transition={{
-          duration: isShut ? 0.28 : 0.48,
+          duration: isShut ? 0.38 : 0.64,
           ease: [0.22, 1, 0.36, 1],
         }}
         className={`relative h-full w-1/2 border-l ${panelClass} ${stileClass}`}
