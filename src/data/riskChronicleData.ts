@@ -88,7 +88,7 @@ export const FLOORS: FloorDefinition[] = [
     floorLabel: 'Floor 01 · Academic Foundation',
     navLabel: 'Education',
     title: 'Education & Core Skills',
-    subtitle: 'Double Summa Cum Laude (110/110 with honors) at the University of Salerno, quantitative tools, and languages.',
+    subtitle: 'University of Salerno',
     align: 'right',
     stageSide: 'left',
     accentDark: '#38bdf8',

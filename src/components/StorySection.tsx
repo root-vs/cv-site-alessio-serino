@@ -73,7 +73,7 @@ export function StorySection({
       id={floor.id}
       ref={sectionRef}
       data-floor-id={floor.id}
-      className="pointer-events-none relative flex min-h-[100dvh] w-full snap-start items-center px-3.5 pr-12 pt-16 pb-16 sm:px-6 sm:pr-40 sm:py-20 md:px-10 md:pr-44 lg:px-12 lg:pr-48 md:snap-center"
+      className="pointer-events-none relative flex min-h-[100dvh] w-full snap-start items-center px-3 pr-9 pt-14 pb-5 sm:px-6 sm:pr-40 sm:py-20 md:px-10 md:pr-44 lg:px-12 lg:pr-48 md:snap-center"
     >
       <div
         className={`relative z-10 mx-auto flex w-full max-w-6xl ${alignWrapperClass}`}
@@ -86,8 +86,9 @@ export function StorySection({
       >
         <motion.div
           ref={cardRef}
+          data-floor-card="true"
           onScroll={checkScrollBottom}
-          className={`pointer-events-auto relative w-full max-h-[calc(100dvh-8.25rem)] overflow-y-auto no-scrollbar rounded-2xl border p-4 transition-all duration-300 sm:max-h-[calc(100dvh-9rem)] sm:p-6 md:p-7 ${
+          className={`pointer-events-auto relative w-full max-h-[calc(100dvh-5.25rem)] overflow-y-auto no-scrollbar rounded-2xl border p-3.5 transition-all duration-300 sm:max-h-[calc(100dvh-9rem)] sm:p-6 md:p-7 ${
             inFocus
               ? 'border-slate-900/15 bg-[#f6f4ef]/88 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.24)] backdrop-blur-md dark:border-white/15 dark:bg-[#0b101b]/80 dark:shadow-[0_24px_60px_-14px_rgba(0,0,0,0.78)]'
               : 'border-slate-900/10 bg-[#f6f4ef]/64 backdrop-blur-sm dark:border-white/10 dark:bg-[#0b101b]/58'
@@ -98,23 +99,23 @@ export function StorySection({
           transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
         >
           {showHeading && (
-            <header className="mb-3.5 sm:mb-5">
+            <header className="mb-2.5 sm:mb-5">
               <div
-                className="font-mono-num mb-1.5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest sm:text-xs"
+                className="font-mono-num mb-1 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest sm:mb-1.5 sm:text-xs"
                 style={{ color: accent }}
               >
                 <span
-                  className="inline-block h-[1.5px] w-4 rounded-full"
+                  className="inline-block h-[1.5px] w-3.5 rounded-full sm:w-4"
                   style={{ backgroundColor: accent }}
                   aria-hidden="true"
                 />
                 <span>{floor.floorLabel}</span>
               </div>
-              <h2 className="font-display text-[clamp(1.5rem,3.4vw,2.75rem)] leading-[1.08] font-bold tracking-tight text-balance text-[#0f172a] dark:text-[#ffffff]">
+              <h2 className="font-display text-[clamp(1.35rem,3.4vw,2.75rem)] leading-[1.08] font-bold tracking-tight text-balance text-[#0f172a] dark:text-[#ffffff]">
                 {floor.title}
               </h2>
               {floor.subtitle && (
-                <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#334155] dark:text-[#e2e8f0] sm:mt-2 sm:text-[15px]">
+                <p className="mt-1 max-w-2xl text-[11.5px] leading-snug text-[#334155] dark:text-[#e2e8f0] sm:mt-2 sm:text-[15px] sm:leading-relaxed">
                   {floor.subtitle}
                 </p>
               )}

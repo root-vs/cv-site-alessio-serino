@@ -132,7 +132,7 @@ export function MarketTickerWidget({ isDark }: MarketTickerWidgetProps) {
   return (
     <aside
       aria-label="Financial markets ticker"
-      className="fixed bottom-3 right-2.5 z-30 w-[164px] rounded-xl border border-slate-900/12 bg-white/88 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] backdrop-blur-md transition-all duration-300 dark:border-slate-200/14 dark:bg-[#0e1525]/88 dark:shadow-[0_14px_36px_-8px_rgba(0,0,0,0.72)] sm:bottom-5 sm:right-4 sm:w-[244px]"
+      className="fixed bottom-3 right-2.5 z-30 hidden w-[164px] rounded-xl border border-slate-900/12 bg-white/88 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] backdrop-blur-md transition-all duration-300 dark:border-slate-200/14 dark:bg-[#0e1525]/88 dark:shadow-[0_14px_36px_-8px_rgba(0,0,0,0.72)] sm:bottom-5 sm:right-4 sm:block sm:w-[244px]"
     >
       {/* Top bar of mini browser market card */}
       <div className="flex items-center justify-between gap-2 px-3 py-2">

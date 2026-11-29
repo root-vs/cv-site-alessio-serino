@@ -38,6 +38,9 @@ export default function App() {
   const hasMountedFloorRef = useRef(false);
   const targetFloorIdxRef = useRef(0);
   const navLockUntilRef = useRef(0);
+  const wheelLockUntilRef = useRef(0);
+  const touchStartYRef = useRef<number | null>(null);
+  const touchCardRef = useRef<HTMLElement | null>(null);
 
   const [isDark, setIsDark] = useState(true);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
@@ -126,6 +129,65 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [stepFloor, navigateToFloor]);
+
+  // Strict 1-floor-per-scroll gesture (prevents multi-floor momentum jumps on trackpad/wheel/swipe)
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const canCardScroll = (card: HTMLElement | null, dir: -1 | 1) => {
+      if (!card || card.scrollHeight <= card.clientHeight + 4) return false;
+      if (dir > 0) return card.scrollTop + card.clientHeight < card.scrollHeight - 2;
+      return card.scrollTop > 2;
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 4) return;
+      const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
+      const card = (e.target as HTMLElement | null)?.closest('[data-floor-card]') as HTMLElement | null;
+      if (canCardScroll(card, dir)) return;
+
+      e.preventDefault();
+      const now = performance.now();
+      if (now < wheelLockUntilRef.current) return;
+      if (Math.abs(e.deltaY) < 8) return;
+
+      wheelLockUntilRef.current = now + 850;
+      stepFloor(dir);
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      touchStartYRef.current = e.touches[0].clientY;
+      touchCardRef.current =
+        ((e.target as HTMLElement | null)?.closest('[data-floor-card]') as HTMLElement | null) ??
+        null;
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (touchStartYRef.current === null || e.changedTouches.length !== 1) return;
+      const dy = touchStartYRef.current - e.changedTouches[0].clientY;
+      touchStartYRef.current = null;
+
+      if (Math.abs(dy) < 38) return;
+      const dir: -1 | 1 = dy > 0 ? 1 : -1;
+      if (canCardScroll(touchCardRef.current, dir)) return;
+
+      const now = performance.now();
+      if (now < wheelLockUntilRef.current) return;
+      wheelLockUntilRef.current = now + 850;
+      stepFloor(dir);
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    container.addEventListener('touchend', handleTouchEnd, { passive: true });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchend', handleTouchEnd);
+    };
+  }, [stepFloor]);
 
   // Mount Web Audio Elevator Engine
   useEffect(() => {
@@ -302,7 +364,7 @@ export default function App() {
       <main
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="story-scroll-container relative z-10 h-[100dvh] w-full snap-y snap-proximity overflow-y-auto overflow-x-hidden scroll-smooth md:snap-mandatory"
+        className="story-scroll-container relative z-10 h-[100dvh] w-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden scroll-smooth"
       >
         {/* PIANO TERRA — ATRIO / INGRESSO */}
         <StorySection
@@ -316,9 +378,9 @@ export default function App() {
             sectionRefs.current.home = el;
           }}
         >
-          <div className="space-y-5 sm:space-y-6">
-            <div className="flex items-center gap-3.5 sm:gap-5">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0369a1]/45 bg-slate-200 shadow-lg dark:border-[#38bdf8]/60 dark:bg-[#131b2e] sm:h-20 sm:w-20 md:h-24 md:w-24">
+          <div className="space-y-3.5 sm:space-y-6">
+            <div className="flex items-center gap-3 sm:gap-5">
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0369a1]/45 bg-slate-200 shadow-lg dark:border-[#38bdf8]/60 dark:bg-[#131b2e] sm:h-20 sm:w-20 md:h-24 md:w-24">
                 <img
                   src={CANDIDATE_INFO.portraitUrl}
                   alt="Portrait of Alessio Serino"
@@ -326,19 +388,19 @@ export default function App() {
                 />
               </div>
               <div className="min-w-0">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-widest text-[#b45309] dark:text-[#f5c451] sm:text-xs">
+                <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-widest text-[#b45309] dark:text-[#f5c451] sm:text-xs">
                   {FLOORS[0].floorLabel} · {CANDIDATE_INFO.location}
                 </p>
-                <h1 className="font-display mt-1 text-[clamp(1.75rem,5vw,3.45rem)] leading-[1.02] font-bold tracking-tight text-balance text-[#0f172a] dark:text-[#ffffff]">
+                <h1 className="font-display mt-0.5 text-[1.6rem] leading-[1.04] font-bold tracking-tight text-balance text-[#0f172a] dark:text-[#ffffff] sm:mt-1 sm:text-[clamp(1.75rem,5vw,3.45rem)] sm:leading-[1.02]">
                   {CANDIDATE_INFO.name}
                 </h1>
-                <p className="mt-1 text-xs font-semibold text-[#0369a1] dark:text-[#38bdf8] sm:mt-1.5 sm:text-sm md:text-base">
+                <p className="mt-0.5 text-[11px] font-semibold leading-snug text-[#0369a1] dark:text-[#38bdf8] sm:mt-1.5 sm:text-sm md:text-base">
                   {CANDIDATE_INFO.headline}
                 </p>
               </div>
             </div>
 
-            <p className="max-w-lg text-xs leading-relaxed text-[#0f172a] dark:text-[#f1f5f9] sm:text-sm md:text-base">
+            <p className="max-w-lg text-[12.5px] leading-relaxed text-[#0f172a] dark:text-[#f1f5f9] sm:text-sm md:text-base">
               {CANDIDATE_INFO.executiveThesis}
             </p>
 
@@ -346,23 +408,25 @@ export default function App() {
               {CANDIDATE_INFO.keyFacts.map((fact, idx) => (
                 <div
                   key={fact.label}
-                  className={`py-2.5 sm:py-3 ${idx === 0 ? 'sm:pr-4' : idx === 1 ? 'sm:px-4' : 'sm:pl-4'}`}
+                  className={`flex items-baseline justify-between gap-2 py-2 sm:block sm:py-3 ${
+                    idx === 0 ? 'sm:pr-4' : idx === 1 ? 'sm:px-4' : 'sm:pl-4'
+                  }`}
                 >
-                  <dt className="font-mono-num text-[10px] uppercase tracking-wider text-[#334155] dark:text-[#cbd5e1]">
+                  <dt className="font-mono-num shrink-0 text-[9.5px] uppercase tracking-wider text-[#334155] dark:text-[#cbd5e1] sm:text-[10px]">
                     {fact.label}
                   </dt>
-                  <dd className="mt-1 text-xs font-semibold text-[#0f172a] dark:text-[#ffffff]">
+                  <dd className="text-right text-[11.5px] font-semibold text-[#0f172a] dark:text-[#ffffff] sm:mt-1 sm:text-left sm:text-xs">
                     {fact.value}
                   </dd>
                 </div>
               ))}
             </dl>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => navigateToFloor('formazione')}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-[#0369a1] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:bg-[#38bdf8] dark:text-[#0b101b] dark:hover:bg-[#7dd3fc] sm:px-5"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-[#0369a1] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:bg-[#38bdf8] dark:text-[#0b101b] dark:hover:bg-[#7dd3fc] sm:px-5 sm:py-2.5"
               >
                 <span>Ascend to Floor 01</span>
                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -371,7 +435,7 @@ export default function App() {
               <a
                 href={CANDIDATE_INFO.cvPdfPath}
                 download={CANDIDATE_INFO.cvPdfFilename}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/20 bg-white/85 px-4 py-2.5 text-xs font-semibold text-[#0f172a] backdrop-blur-sm transition-colors hover:border-[#b45309] hover:text-[#b45309] dark:border-[#f5c451]/40 dark:bg-[#131b2e]/90 dark:text-[#f8fafc] dark:hover:border-[#f5c451] dark:hover:text-[#f5c451]"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-900/20 bg-white/85 px-3.5 py-2 text-xs font-semibold text-[#0f172a] backdrop-blur-sm transition-colors hover:border-[#b45309] hover:text-[#b45309] dark:border-[#f5c451]/40 dark:bg-[#131b2e]/90 dark:text-[#f8fafc] dark:hover:border-[#f5c451] dark:hover:text-[#f5c451] sm:px-4 sm:py-2.5"
               >
                 <Download className="h-3.5 w-3.5 text-[#b45309] dark:text-[#f5c451]" aria-hidden="true" />
                 <span>Download CV PDF</span>
@@ -406,8 +470,8 @@ export default function App() {
             sectionRefs.current.montemiletto = el;
           }}
         >
-          <div className="space-y-4 border-t border-slate-900/18 pt-4 dark:border-slate-200/18">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#334155] dark:text-[#cbd5e1]">
+          <div className="space-y-3 border-t border-slate-900/18 pt-3 dark:border-slate-200/18 sm:space-y-4 sm:pt-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#334155] dark:text-[#cbd5e1] sm:gap-x-4 sm:text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#0f172a] dark:text-[#ffffff]">
                 <Building2 className="h-3.5 w-3.5 text-[#c2410c] dark:text-[#fb923c]" aria-hidden="true" />
                 Internship · Accounting &amp; Administration
@@ -423,14 +487,14 @@ export default function App() {
             </div>
 
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#c2410c] dark:text-[#fb923c]">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#c2410c] dark:text-[#fb923c] sm:mb-2 sm:text-[11px]">
                 Key Responsibilities
               </div>
-              <ul className="space-y-2.5">
+              <ul className="space-y-2 sm:space-y-2.5">
                 {MONTEMILETTO_DUTIES.map((duty) => (
                   <li
                     key={duty}
-                    className="flex items-start gap-2.5 text-sm leading-relaxed text-[#0f172a] dark:text-[#f1f5f9]"
+                    className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[#0f172a] dark:text-[#f1f5f9] sm:text-sm"
                   >
                     <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#c2410c] dark:bg-[#fb923c]" aria-hidden="true" />
                     <span>{duty}</span>
@@ -453,18 +517,18 @@ export default function App() {
             sectionRefs.current.ey = el;
           }}
         >
-          <div className="space-y-5 border-t border-[#0284c7]/28 pt-4 dark:border-[#38bdf8]/26">
+          <div className="space-y-3.5 border-t border-[#0284c7]/28 pt-3 dark:border-[#38bdf8]/26 sm:space-y-5 sm:pt-4">
             <div>
-              <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#0284c7] dark:text-[#38bdf8]">
+              <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#0284c7] dark:text-[#38bdf8] sm:mb-2.5 sm:text-[11px]">
                 Sectors Audited (6 regulated &amp; corporate segments)
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5 sm:gap-2">
                 {EY_SECTORS.map((sec) => (
                   <div
                     key={sec.code}
-                    className="border-b border-slate-900/14 pb-2 text-xs text-[#0f172a] dark:border-slate-200/14 dark:text-[#ffffff]"
+                    className="border-b border-slate-900/14 pb-1.5 text-[11px] leading-snug text-[#0f172a] dark:border-slate-200/14 dark:text-[#ffffff] sm:pb-2 sm:text-xs sm:leading-normal"
                   >
-                    <span className="font-mono-num mr-2 text-[10px] font-bold text-[#b45309] dark:text-[#f5c451]">
+                    <span className="font-mono-num mr-1.5 block text-[9.5px] font-bold text-[#b45309] dark:text-[#f5c451] sm:mr-2 sm:inline sm:text-[10px]">
                       {sec.code}
                     </span>
                     <span className="font-medium">{sec.title}</span>
@@ -474,14 +538,14 @@ export default function App() {
             </div>
 
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#334155] dark:text-[#cbd5e1]">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#334155] dark:text-[#cbd5e1] sm:mb-2 sm:text-[11px]">
                 Core Responsibilities
               </div>
-              <ul className="grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-2 sm:gap-y-2">
                 {EY_DUTIES.map((duty) => (
                   <li
                     key={duty}
-                    className="flex items-start gap-2 text-xs leading-relaxed text-[#0f172a] dark:text-[#f1f5f9] sm:text-[13px]"
+                    className="flex items-start gap-2 text-[11.5px] leading-snug text-[#0f172a] dark:text-[#f1f5f9] sm:text-[13px] sm:leading-relaxed"
                   >
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0284c7] dark:bg-[#38bdf8]" aria-hidden="true" />
                     <span>{duty}</span>
@@ -503,7 +567,7 @@ export default function App() {
             sectionRefs.current.profilo = el;
           }}
         >
-          <div className="space-y-4 border-t border-[#b45309]/28 pt-4 text-sm leading-relaxed text-[#0f172a] dark:border-[#f5c451]/26 dark:text-[#f1f5f9] sm:text-[15px]">
+          <div className="space-y-3 border-t border-[#b45309]/28 pt-3 text-[13px] leading-relaxed text-[#0f172a] dark:border-[#f5c451]/26 dark:text-[#f1f5f9] sm:space-y-4 sm:pt-4 sm:text-[15px]">
             {CANDIDATE_INFO.profileParagraphs.map((para) => (
               <p key={para}>{para}</p>
             ))}
@@ -522,8 +586,8 @@ export default function App() {
             sectionRefs.current.zenith = el;
           }}
         >
-          <div className="space-y-4 border-t border-[#047857]/28 pt-4 dark:border-[#34d399]/28">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#334155] dark:text-[#cbd5e1]">
+          <div className="space-y-3 border-t border-[#047857]/28 pt-3 dark:border-[#34d399]/28 sm:space-y-4 sm:pt-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#334155] dark:text-[#cbd5e1] sm:gap-x-4 sm:text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#0f172a] dark:text-[#ffffff]">
                 <Building2 className="h-3.5 w-3.5 text-[#047857] dark:text-[#34d399]" aria-hidden="true" />
                 Zenith Global S.p.A.
@@ -539,14 +603,14 @@ export default function App() {
             </div>
 
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#047857] dark:text-[#34d399]">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#047857] dark:text-[#34d399] sm:mb-2 sm:text-[11px]">
                 Key Responsibilities · Risk Management &amp; Governance
               </div>
-              <ul className="grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-2 sm:gap-y-2">
                 {ZENITH_DUTIES.map((duty) => (
                   <li
                     key={duty}
-                    className="flex items-start gap-2 text-xs leading-relaxed text-[#0f172a] dark:text-[#f1f5f9] sm:text-[13px]"
+                    className="flex items-start gap-2 text-[11.5px] leading-snug text-[#0f172a] dark:text-[#f1f5f9] sm:text-[13px] sm:leading-relaxed"
                   >
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#34d399]" aria-hidden="true" />
                     <span>{duty}</span>
@@ -569,13 +633,13 @@ export default function App() {
             sectionRefs.current.contatti = el;
           }}
         >
-          <div className="space-y-5">
+          <div className="space-y-3.5 sm:space-y-5">
             <div className="grid grid-cols-1 divide-y divide-slate-900/14 border-y border-slate-900/18 dark:divide-slate-200/14 dark:border-slate-200/18 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-              <div className="flex items-center gap-3.5 py-3.5 sm:pr-6">
-                <MapPin className="h-5 w-5 shrink-0 text-[#b45309] dark:text-[#f5c451]" aria-hidden="true" />
+              <div className="flex items-center gap-3 py-2.5 sm:gap-3.5 sm:py-3.5 sm:pr-6">
+                <MapPin className="h-4 w-4 shrink-0 text-[#b45309] dark:text-[#f5c451] sm:h-5 sm:w-5" aria-hidden="true" />
                 <div>
-                  <div className="text-[11px] text-[#334155] dark:text-[#cbd5e1]">Location</div>
-                  <div className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  <div className="text-[10px] text-[#334155] dark:text-[#cbd5e1] sm:text-[11px]">Location</div>
+                  <div className="text-xs font-medium text-[#0f172a] dark:text-[#ffffff] sm:text-sm">
                     {CANDIDATE_INFO.location}
                   </div>
                 </div>
@@ -583,48 +647,48 @@ export default function App() {
 
               <a
                 href={CANDIDATE_INFO.phoneHref}
-                className="flex items-center gap-3.5 py-3.5 transition-colors hover:text-[#0369a1] dark:hover:text-[#38bdf8] sm:pl-6"
+                className="flex items-center gap-3 py-2.5 transition-colors hover:text-[#0369a1] dark:hover:text-[#38bdf8] sm:gap-3.5 sm:py-3.5 sm:pl-6"
               >
-                <Phone className="h-5 w-5 shrink-0 text-[#0369a1] dark:text-[#38bdf8]" aria-hidden="true" />
+                <Phone className="h-4 w-4 shrink-0 text-[#0369a1] dark:text-[#38bdf8] sm:h-5 sm:w-5" aria-hidden="true" />
                 <div>
-                  <div className="text-[11px] text-[#334155] dark:text-[#cbd5e1]">Phone</div>
-                  <div className="font-mono-num text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  <div className="text-[10px] text-[#334155] dark:text-[#cbd5e1] sm:text-[11px]">Phone</div>
+                  <div className="font-mono-num text-xs font-medium text-[#0f172a] dark:text-[#ffffff] sm:text-sm">
                     {CANDIDATE_INFO.phoneDisplay}
                   </div>
                 </div>
               </a>
             </div>
 
-            <div className="grid grid-cols-1 divide-y divide-slate-900/14 border-b border-slate-900/18 pb-1 dark:divide-slate-200/14 dark:border-slate-200/18 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:pb-2">
+            <div className="grid grid-cols-1 divide-y divide-slate-900/14 border-b border-slate-900/18 pb-0.5 dark:divide-slate-200/14 dark:border-slate-200/18 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:pb-2">
               <a
                 href={CANDIDATE_INFO.emailHref}
-                className="flex items-center gap-3.5 py-3.5 transition-colors hover:text-[#0369a1] dark:hover:text-[#38bdf8] sm:pr-6"
+                className="flex items-center gap-3 py-2.5 transition-colors hover:text-[#0369a1] dark:hover:text-[#38bdf8] sm:gap-3.5 sm:py-3.5 sm:pr-6"
               >
-                <Mail className="h-5 w-5 shrink-0 text-[#0369a1] dark:text-[#38bdf8]" aria-hidden="true" />
+                <Mail className="h-4 w-4 shrink-0 text-[#0369a1] dark:text-[#38bdf8] sm:h-5 sm:w-5" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="text-[11px] text-[#334155] dark:text-[#cbd5e1]">Email</div>
-                  <div className="truncate text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  <div className="text-[10px] text-[#334155] dark:text-[#cbd5e1] sm:text-[11px]">Email</div>
+                  <div className="truncate text-xs font-medium text-[#0f172a] dark:text-[#ffffff] sm:text-sm">
                     {CANDIDATE_INFO.email}
                   </div>
                 </div>
               </a>
 
-              <div className="flex items-center gap-3.5 py-3.5 sm:pl-6">
-                <Calendar className="h-5 w-5 shrink-0 text-[#047857] dark:text-[#34d399]" aria-hidden="true" />
+              <div className="flex items-center gap-3 py-2.5 sm:gap-3.5 sm:py-3.5 sm:pl-6">
+                <Calendar className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#34d399] sm:h-5 sm:w-5" aria-hidden="true" />
                 <div>
-                  <div className="text-[11px] text-[#334155] dark:text-[#cbd5e1]">Date of Birth</div>
-                  <div className="font-mono-num text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  <div className="text-[10px] text-[#334155] dark:text-[#cbd5e1] sm:text-[11px]">Date of Birth</div>
+                  <div className="font-mono-num text-xs font-medium text-[#0f172a] dark:text-[#ffffff] sm:text-sm">
                     {CANDIDATE_INFO.birthDate}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 sm:gap-4">
               <a
                 href={CANDIDATE_INFO.cvPdfPath}
                 download={CANDIDATE_INFO.cvPdfFilename}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-[#0369a1] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:bg-[#38bdf8] dark:text-[#0b101b] dark:hover:bg-[#7dd3fc]"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-[#0369a1] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#075985] dark:bg-[#38bdf8] dark:text-[#0b101b] dark:hover:bg-[#7dd3fc] sm:px-5 sm:py-2.5"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Download Full Resume (PDF)</span>
@@ -633,14 +697,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigateToFloor('home')}
-                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs font-semibold text-[#0f172a] transition-colors hover:text-[#b45309] dark:text-[#f5c451] dark:hover:text-[#ffffff]"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-[#b45309]/50 bg-[#b45309]/12 px-4 py-2 text-xs font-semibold text-[#92400e] shadow-[0_0_14px_rgba(180,83,9,0.2)] animate-pulse transition-colors hover:bg-[#b45309]/22 dark:border-[#f5c451]/60 dark:bg-[#f5c451]/15 dark:text-[#f5c451] dark:shadow-[0_0_18px_rgba(245,196,81,0.3)] dark:hover:bg-[#f5c451]/25 dark:hover:text-[#ffffff] sm:px-4 sm:py-2.5"
               >
-                <span>Return to Executive Lobby</span>
+                <span
+                  className="h-2 w-2 rounded-full bg-[#b45309] dark:bg-[#f5c451]"
+                  aria-hidden="true"
+                />
+                <span>Return to overview</span>
                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
-            <footer className="pt-3 text-left text-[11px] leading-relaxed text-[#334155] dark:text-[#cbd5e1]">
+            <footer className="pt-1.5 text-left text-[10px] leading-snug text-[#334155] dark:text-[#cbd5e1] sm:pt-3 sm:text-[11px] sm:leading-relaxed">
               {CANDIDATE_INFO.gdprNotice}
             </footer>
           </div>

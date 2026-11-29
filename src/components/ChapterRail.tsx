@@ -11,7 +11,7 @@ export function ChapterRail({ activeChapter, isDark, onSelectFloor }: ChapterRai
   return (
     <nav
       aria-label="Elevator floor panel"
-      className="fixed right-2.5 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end gap-2 sm:right-4 sm:gap-2.5"
+      className="fixed right-1.5 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end gap-1.5 sm:right-4 sm:gap-2.5"
     >
       {FLOORS.map((floor) => {
         const isActive = floor.id === activeChapter;
@@ -63,7 +63,7 @@ export function ChapterRail({ activeChapter, isDark, onSelectFloor }: ChapterRai
                   : 'inset 0 1px 2px rgba(0,0,0,0.22)',
               }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="font-mono-num flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold tracking-tight sm:h-7 sm:w-7 sm:text-[11px]"
+              className="font-mono-num flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-bold tracking-tight sm:h-7 sm:w-7 sm:text-[11px]"
             >
               {floor.buttonCode}
             </motion.span>
