@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronsDown } from 'lucide-react';
 import type { FloorDefinition } from '../data/riskChronicleData';
+import { FloorMiniDashboard } from './FloorMiniDashboard';
 
 interface StorySectionProps {
   floor: FloorDefinition;
@@ -122,6 +123,8 @@ export function StorySection({
             </header>
           )}
           {children}
+
+          <FloorMiniDashboard floorId={floor.id} accentHex={accent} isDark={isDark} />
 
           <AnimatePresence>
             {showScrollCue && (

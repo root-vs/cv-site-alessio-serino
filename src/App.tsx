@@ -11,6 +11,7 @@ import {
 import { ElevatorAudioEngine } from './audio/ElevatorAudio';
 import { ChapterRail } from './components/ChapterRail';
 import { ElevatorDoorsOverlay } from './components/ElevatorDoorsOverlay';
+import { IntroLoader } from './components/IntroLoader';
 import { MarketTickerWidget } from './components/MarketTickerWidget';
 import { SiteHeader } from './components/SiteHeader';
 import { SkillsEducationSection } from './components/SkillsEducationSection';
@@ -36,6 +37,7 @@ export default function App() {
   const lastProgressRef = useRef(0);
   const idleAudioTimerRef = useRef<number | null>(null);
   const hasMountedFloorRef = useRef(false);
+  const prevFloorIndexRef = useRef(0);
   const targetFloorIdxRef = useRef(0);
   const navLockUntilRef = useRef(0);
   const wheelLockUntilRef = useRef(0);
@@ -44,6 +46,7 @@ export default function App() {
 
   const [isDark, setIsDark] = useState(true);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
+  const [showIntroLoader, setShowIntroLoader] = useState(true);
   const [activeChapter, setActiveChapter] = useState<ChapterId>('home');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [contextLost, setContextLost] = useState(false);
@@ -63,6 +66,7 @@ export default function App() {
   }, [isDark]);
 
   const navigateToFloor = useCallback((floorId: ChapterId) => {
+    audioRef.current?.unlock();
     const idx = FLOORS.findIndex((f) => f.id === floorId);
     if (idx !== -1) {
       targetFloorIdxRef.current = idx;
@@ -238,13 +242,17 @@ export default function App() {
     });
   }, [activeChapter, activeFloorDef.stageSide, scrollProgress, isDark]);
 
-  // Trigger subtle mechanical floor arrival cue & tactile haptic feedback when reaching a new floor
+  // Trigger contextual floor ambience, directional elevator glide, arrival acoustics, and tactile haptic feedback
   useEffect(() => {
     if (!hasMountedFloorRef.current) {
       hasMountedFloorRef.current = true;
+      prevFloorIndexRef.current = activeFloorDef.floorIndex;
+      audioRef.current?.setActiveFloor(activeFloorDef.floorIndex);
       return;
     }
-    audioRef.current?.playFloorArrival(activeFloorDef.floorIndex);
+    const prevIdx = prevFloorIndexRef.current;
+    prevFloorIndexRef.current = activeFloorDef.floorIndex;
+    audioRef.current?.transitionToFloor(activeFloorDef.floorIndex, prevIdx);
     triggerHaptic(14);
   }, [activeChapter, activeFloorDef.floorIndex]);
 
@@ -305,6 +313,14 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#eef1f6] text-[#0f172a] transition-colors duration-300 dark:bg-[#0b101b] dark:text-[#f8fafc]">
+      {showIntroLoader && (
+        <IntroLoader
+          isDark={isDark}
+          onUserInteract={() => audioRef.current?.unlock()}
+          onComplete={() => setShowIntroLoader(false)}
+        />
+      )}
+
       {/* Full-Viewport 3D Skyscraper Ascent */}
       <div className="fixed inset-0 z-0 overflow-hidden bg-[#eef1f6] transition-colors duration-300 dark:bg-[#0b101b]">
         <div
@@ -628,7 +644,7 @@ export default function App() {
           isActive={activeChapter === 'contatti'}
           isLastFloor
           focusProximity={focusProximity.contatti}
-          maxWidthClass="max-w-3xl"
+          maxWidthClass="max-w-xl lg:max-w-lg xl:max-w-xl"
           sectionRef={(el) => {
             sectionRefs.current.contatti = el;
           }}
